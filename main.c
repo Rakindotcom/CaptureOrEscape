@@ -19,6 +19,7 @@ typedef enum {
     OPENING_SCENE,
     DIFFICULTY_TRANSITION,
     GAMEPLAY,
+    REVIVE_PROMPT,  // New state for revive choice
     MINI_GAME,
     CLOSING_SCENE
 } GameState;
@@ -404,6 +405,10 @@ int main(void) {
         Rectangle hardBtn = { GetScreenWidth()/2 - 100, 390, 200, 50 };
         Rectangle startBtn = { GetScreenWidth()/2 - 100, 460, 200, 50 };
 
+        // Define revive prompt buttons
+        Rectangle reviveYesBtn = { GetScreenWidth()/2 - 120, GetScreenHeight()/2 + 50, 100, 40 };
+        Rectangle reviveNoBtn = { GetScreenWidth()/2 + 20, GetScreenHeight()/2 + 50, 100, 40 };
+
         // ---------------- UPDATE ----------------
         switch (gameState) {
             case OPENING_SCENE: {
@@ -566,12 +571,9 @@ int main(void) {
                             enemies[i].position = Vector2Add(enemies[i].position, Vector2Scale(enemies[i].velocity, dt));
 
                             if (CheckCollisionCircles(enemies[i].position, 20, playerPos, 20)) {
-                                // MODIFIED: Mini-game available for all difficulties, not just HARD
+                                // NEW: Show revive prompt instead of automatically going to mini-game
                                 if (!secondChanceUsed) {
-                                    ResetBowling();
-                                    ResetElixirState();
-                                    ResetThunderstoneState();
-                                    gameState = MINI_GAME;
+                                    gameState = REVIVE_PROMPT;
                                 } else {
                                     gameOver = true;
                                     gameState = CLOSING_SCENE;
@@ -604,12 +606,9 @@ int main(void) {
                         };
                         for (int i = 0; i < MAX_OBSTACLES; i++) {
                             if (obstacles[i].active && CheckCollisionRecs(playerRect, obstacles[i].rect)) {
-                                // MODIFIED: Mini-game available for all difficulties, not just HARD
+                                // NEW: Show revive prompt instead of automatically going to mini-game
                                 if (!secondChanceUsed) {
-                                    ResetBowling();
-                                    ResetElixirState();
-                                    ResetThunderstoneState();
-                                    gameState = MINI_GAME;
+                                    gameState = REVIVE_PROMPT;
                                 } else {
                                     gameOver = true;
                                     gameState = CLOSING_SCENE;
@@ -621,6 +620,47 @@ int main(void) {
                                 }
                             }
                         }
+                    }
+                }
+            } break;
+
+            case REVIVE_PROMPT: {
+                // Handle revive choice
+                if (CheckCollisionPointRec(GetMousePosition(), reviveYesBtn) && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+                    // Player chooses to try revive
+                    ResetBowling();
+                    ResetElixirState();
+                    ResetThunderstoneState();
+                    gameState = MINI_GAME;
+                }
+                if (CheckCollisionPointRec(GetMousePosition(), reviveNoBtn) && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+                    // Player chooses not to revive - game over
+                    gameOver = true;
+                    secondChanceUsed = true; // Mark second chance as used
+                    gameState = CLOSING_SCENE;
+                    // Play death sound
+                    if (!deadSoundPlayed && deadSound.frameCount > 0) {
+                        PlaySound(deadSound);
+                        deadSoundPlayed = true;
+                    }
+                }
+                
+                // Also allow keyboard selection
+                if (IsKeyPressed(KEY_Y)) {
+                    // Yes - try revive
+                    ResetBowling();
+                    ResetElixirState();
+                    ResetThunderstoneState();
+                    gameState = MINI_GAME;
+                }
+                if (IsKeyPressed(KEY_N)) {
+                    // No - game over
+                    gameOver = true;
+                    secondChanceUsed = true; // Mark second chance as used
+                    gameState = CLOSING_SCENE;
+                    if (!deadSoundPlayed && deadSound.frameCount > 0) {
+                        PlaySound(deadSound);
+                        deadSoundPlayed = true;
                     }
                 }
             } break;
@@ -710,6 +750,7 @@ int main(void) {
                             gameState = GAMEPLAY;
                         } else {
                             gameOver = true;
+                            secondChanceUsed = true; // Mark second chance as used
                             gameState = CLOSING_SCENE;
                             // Play death sound when Pikachu dies in mini-game
                             if (!deadSoundPlayed && deadSound.frameCount > 0) {
@@ -981,6 +1022,52 @@ int main(void) {
 
                 // Changed score color from BLACK to WHITE
                 DrawTextEx(emojiFont, TextFormat("Score: %d", score), (Vector2){20, 20}, 20, 2, WHITE);
+            } break;
+
+            case REVIVE_PROMPT: {
+                // Draw semi-transparent overlay
+                DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, 0.7f));
+                
+                // Draw prompt box
+                Rectangle promptBox = { GetScreenWidth()/2 - 200, GetScreenHeight()/2 - 100, 400, 200 };
+                DrawRectangleRec(promptBox, DARKGRAY);
+                DrawRectangleLinesEx(promptBox, 3, GOLD);
+                
+                // Draw prompt text
+                DrawTextEx(emojiFont, "SECOND CHANCE AVAILABLE!", 
+                          (Vector2){GetScreenWidth()/2 - 180, GetScreenHeight()/2 - 80}, 
+                          24, 2, YELLOW);
+                DrawTextEx(emojiFont, "Do you want to try the bowling mini-game", 
+                          (Vector2){GetScreenWidth()/2 - 190, GetScreenHeight()/2 - 40}, 
+                          20, 2, WHITE);
+                DrawTextEx(emojiFont, "for a chance to revive?", 
+                          (Vector2){GetScreenWidth()/2 - 120, GetScreenHeight()/2 - 15}, 
+                          20, 2, WHITE);
+                
+                // Draw buttons
+                DrawRectangleRec(reviveYesBtn, CheckCollisionPointRec(GetMousePosition(), reviveYesBtn) ? GREEN : LIME);
+                DrawRectangleRec(reviveNoBtn, CheckCollisionPointRec(GetMousePosition(), reviveNoBtn) ? RED : MAROON);
+                
+                DrawRectangleLinesEx(reviveYesBtn, 2, BLACK);
+                DrawRectangleLinesEx(reviveNoBtn, 2, BLACK);
+                
+                // Draw button text
+                Vector2 yesTextSize = MeasureTextEx(emojiFont, "YES (Y)", 20, 2);
+                Vector2 noTextSize = MeasureTextEx(emojiFont, "NO (N)", 20, 2);
+                
+                DrawTextEx(emojiFont, "YES (Y)", 
+                          (Vector2){reviveYesBtn.x + (reviveYesBtn.width - yesTextSize.x)/2, 
+                                   reviveYesBtn.y + (reviveYesBtn.height - yesTextSize.y)/2}, 
+                          20, 2, BLACK);
+                DrawTextEx(emojiFont, "NO (N)", 
+                          (Vector2){reviveNoBtn.x + (reviveNoBtn.width - noTextSize.x)/2, 
+                                   reviveNoBtn.y + (reviveNoBtn.height - noTextSize.y)/2}, 
+                          20, 2, WHITE);
+                
+                // Draw instructions
+                DrawTextEx(emojiFont, "Click buttons or press Y/N keys", 
+                          (Vector2){GetScreenWidth()/2 - 140, GetScreenHeight()/2 + 100}, 
+                          18, 2, LIGHTGRAY);
             } break;
 
             case MINI_GAME: {
