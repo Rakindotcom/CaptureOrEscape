@@ -405,9 +405,8 @@ int main(void) {
         Rectangle hardBtn = { GetScreenWidth()/2 - 100, 390, 200, 50 };
         Rectangle startBtn = { GetScreenWidth()/2 - 100, 460, 200, 50 };
 
-        // Define revive prompt buttons
-        Rectangle reviveYesBtn = { GetScreenWidth()/2 - 120, GetScreenHeight()/2 + 50, 100, 40 };
-        Rectangle reviveNoBtn = { GetScreenWidth()/2 + 20, GetScreenHeight()/2 + 50, 100, 40 };
+        // Define revive prompt buttons (will be recalculated in DRAW section)
+        Rectangle reviveYesBtn, reviveNoBtn;
 
         // ---------------- UPDATE ----------------
         switch (gameState) {
@@ -625,6 +624,12 @@ int main(void) {
             } break;
 
             case REVIVE_PROMPT: {
+                // Calculate button positions here so they're available for both update and draw
+                float centerX = GetScreenWidth() / 2.0f;
+                float centerY = GetScreenHeight() / 2.0f;
+                reviveYesBtn = (Rectangle){ centerX - 120, centerY + 50, 100, 40 };
+                reviveNoBtn = (Rectangle){ centerX + 20, centerY + 50, 100, 40 };
+
                 // Handle revive choice
                 if (CheckCollisionPointRec(GetMousePosition(), reviveYesBtn) && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
                     // Player chooses to try revive
@@ -1025,48 +1030,73 @@ int main(void) {
             } break;
 
             case REVIVE_PROMPT: {
+                float centerX = GetScreenWidth() / 2.0f;
+                float centerY = GetScreenHeight() / 2.0f;
+                
+                // Calculate button positions
+                reviveYesBtn = (Rectangle){ centerX - 120, centerY + 50, 100, 40 };
+                reviveNoBtn = (Rectangle){ centerX + 20, centerY + 50, 100, 40 };
+                
                 // Draw semi-transparent overlay
                 DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, 0.7f));
                 
-                // Draw prompt box
-                Rectangle promptBox = { GetScreenWidth()/2 - 200, GetScreenHeight()/2 - 100, 400, 200 };
-                DrawRectangleRec(promptBox, DARKGRAY);
-                DrawRectangleLinesEx(promptBox, 3, GOLD);
+                // Draw prompt box with better proportions
+                Rectangle promptBox = { centerX - 220, centerY - 120, 440, 240 };
+                DrawRectangleRounded(promptBox, 0.1f, 10, DARKGRAY);
+                DrawRectangleRoundedLines(promptBox, 0.1f, 10, 4, GOLD);
                 
-                // Draw prompt text
-                DrawTextEx(emojiFont, "SECOND CHANCE AVAILABLE!", 
-                          (Vector2){GetScreenWidth()/2 - 180, GetScreenHeight()/2 - 80}, 
-                          24, 2, YELLOW);
-                DrawTextEx(emojiFont, "Do you want to try the bowling mini-game", 
-                          (Vector2){GetScreenWidth()/2 - 190, GetScreenHeight()/2 - 40}, 
-                          20, 2, WHITE);
-                DrawTextEx(emojiFont, "for a chance to revive?", 
-                          (Vector2){GetScreenWidth()/2 - 120, GetScreenHeight()/2 - 15}, 
-                          20, 2, WHITE);
+                // Draw title with proper centering
+                const char* titleText = "SECOND CHANCE AVAILABLE!";
+                Vector2 titleSize = MeasureTextEx(emojiFont, titleText, 28, 2);
+                DrawTextEx(emojiFont, titleText, 
+                          (Vector2){centerX - titleSize.x/2, promptBox.y + 30}, 
+                          28, 2, YELLOW);
                 
-                // Draw buttons
-                DrawRectangleRec(reviveYesBtn, CheckCollisionPointRec(GetMousePosition(), reviveYesBtn) ? GREEN : LIME);
-                DrawRectangleRec(reviveNoBtn, CheckCollisionPointRec(GetMousePosition(), reviveNoBtn) ? RED : MAROON);
+                // Draw description text with proper wrapping and centering
+                const char* line1 = "Do you want to try the bowling mini-game";
+                const char* line2 = "for a chance to revive?";
                 
-                DrawRectangleLinesEx(reviveYesBtn, 2, BLACK);
-                DrawRectangleLinesEx(reviveNoBtn, 2, BLACK);
+                Vector2 line1Size = MeasureTextEx(emojiFont, line1, 22, 2);
+                Vector2 line2Size = MeasureTextEx(emojiFont, line2, 22, 2);
                 
-                // Draw button text
-                Vector2 yesTextSize = MeasureTextEx(emojiFont, "YES (Y)", 20, 2);
-                Vector2 noTextSize = MeasureTextEx(emojiFont, "NO (N)", 20, 2);
+                DrawTextEx(emojiFont, line1, 
+                          (Vector2){centerX - line1Size.x/2, promptBox.y + 80}, 
+                          22, 2, WHITE);
+                DrawTextEx(emojiFont, line2, 
+                          (Vector2){centerX - line2Size.x/2, promptBox.y + 110}, 
+                          22, 2, WHITE);
                 
-                DrawTextEx(emojiFont, "YES (Y)", 
+                // Draw buttons with hover effects
+                Color yesColor = CheckCollisionPointRec(GetMousePosition(), reviveYesBtn) ? GREEN : LIME;
+                Color noColor = CheckCollisionPointRec(GetMousePosition(), reviveNoBtn) ? RED : MAROON;
+                
+                DrawRectangleRounded(reviveYesBtn, 0.3f, 8, yesColor);
+                DrawRectangleRounded(reviveNoBtn, 0.3f, 8, noColor);
+                
+                DrawRectangleRoundedLines(reviveYesBtn, 0.3f, 8, 2, BLACK);
+                DrawRectangleRoundedLines(reviveNoBtn, 0.3f, 8, 2, BLACK);
+                
+                // Draw button text with perfect centering
+                const char* yesText = "YES (Y)";
+                const char* noText = "NO (N)";
+                
+                Vector2 yesTextSize = MeasureTextEx(emojiFont, yesText, 20, 2);
+                Vector2 noTextSize = MeasureTextEx(emojiFont, noText, 20, 2);
+                
+                DrawTextEx(emojiFont, yesText, 
                           (Vector2){reviveYesBtn.x + (reviveYesBtn.width - yesTextSize.x)/2, 
                                    reviveYesBtn.y + (reviveYesBtn.height - yesTextSize.y)/2}, 
                           20, 2, BLACK);
-                DrawTextEx(emojiFont, "NO (N)", 
+                DrawTextEx(emojiFont, noText, 
                           (Vector2){reviveNoBtn.x + (reviveNoBtn.width - noTextSize.x)/2, 
                                    reviveNoBtn.y + (reviveNoBtn.height - noTextSize.y)/2}, 
                           20, 2, WHITE);
                 
-                // Draw instructions
-                DrawTextEx(emojiFont, "Click buttons or press Y/N keys", 
-                          (Vector2){GetScreenWidth()/2 - 140, GetScreenHeight()/2 + 100}, 
+                // Draw instructions at the bottom
+                const char* instructionText = "Click buttons or press Y/N keys";
+                Vector2 instructionSize = MeasureTextEx(emojiFont, instructionText, 18, 2);
+                DrawTextEx(emojiFont, instructionText, 
+                          (Vector2){centerX - instructionSize.x/2, promptBox.y + 200}, 
                           18, 2, LIGHTGRAY);
             } break;
 
